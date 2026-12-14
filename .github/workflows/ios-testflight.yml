@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   testflight:
-    runs-on: macos-15
+    runs-on: macos-26   # 2026-12-14: macos-15 최고 Xcode 26.3(SDK 26.2) → macos-26 = Xcode 26.6(SDK 26.5). Xcode 27 정식이 러너에 생기면 아래 단계가 자동 선택
     timeout-minutes: 120
     steps:
       - name: 배포 스크립트 받기
@@ -40,10 +40,14 @@ jobs:
       - name: Xcode 버전(있는 것 중 가장 새것 · 26 이상. 2027년 4월부터 App Store는 Xcode 27 · iOS 27 SDK 이상만 받음 — 러너에 27이 생기면 자동으로 씀)
         run: |
           ls -d /Applications/Xcode*.app
-          X=$(ls -d /Applications/Xcode_2[6-9]*.app /Applications/Xcode_[3-9][0-9]*.app 2>/dev/null | sort -V | tail -n 1)
+          X=$(ls -d /Applications/Xcode_2[6-9]*.app /Applications/Xcode_[3-9][0-9]*.app 2>/dev/null | grep -vi beta | sort -V | tail -n 1)
           if [ -z "$X" ]; then echo "Xcode 26이 없음"; exit 1; fi
           sudo xcode-select -s "$X"
           xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version); echo "iOS SDK = $SDK"; echo "IOS_SDK=$SDK" >> $GITHUB_ENV
+          case "$X" in *beta*) echo "베타 Xcode는 App Store 제출 불가"; exit 1;; esac
+          if [ "${SDK%%.*}" -lt 26 ]; then echo "iOS SDK 26 미만 — 업로드 거절됨"; exit 1; fi
+          if [ "${SDK%%.*}" -lt 27 ]; then echo "::warning::iOS SDK $SDK — 2027년 4월부터 iOS 27 SDK(Xcode 27) 필요(ITMS-90725). 러너에 Xcode 27 정식이 생기면 자동 전환"; fi
       - name: API 키
         run: |
           mkdir -p ~/.appstoreconnect/private_keys
