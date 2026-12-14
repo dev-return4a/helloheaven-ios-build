@@ -1,0 +1,15 @@
+name: xcode-list
+# 러너별 설치된 Xcode · iOS SDK 점검(2026-12-14, ITMS-90725 대응: Xcode 27 · iOS 27 SDK가 생겼는지)
+on: workflow_dispatch
+jobs:
+  list:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: |
+          echo "== ${{ matrix.os }}"; sw_vers
+          ls -d /Applications/Xcode*.app
+          for x in /Applications/Xcode_2*.app; do echo "$x: $(DEVELOPER_DIR=$x/Contents/Developer xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)"; done
