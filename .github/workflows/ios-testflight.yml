@@ -11,6 +11,10 @@ on:
       tag:
         description: "Xcode 프로젝트 릴리스 태그(예 ios-1)"
         required: true
+      dryrun:
+        description: "1 = 권한 확인까지만(업로드 안 함)"
+        required: false
+        default: "0"
       group:
         description: "올린 뒤 배포할 외부 테스트 그룹(비우면 배포 안 함)"
         required: false
@@ -60,6 +64,16 @@ jobs:
             DEVELOPMENT_TEAM=${{ secrets.APPLE_TEAM_ID }} CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             archive 2>&1 | tee build.log | grep -E "error:|ARCHIVE|BUILD" | tail -n 120 || true
           test -d HelloHeaven.xcarchive || { tail -n 200 build.log; exit 1; }
+      - name: 아카이브 앱에 권한(entitlement) 넣기
+        # 2026-12-14: 서명 없이 아카이브하면 entitlement(Sign in with Apple · 푸시)가 앱에 안 들어가고, 내보내기(배포 서명)도 빈 권한으로 다시 서명함
+        #  → Apple 로그인이 창도 안 뜨고 바로 실패(오류 1000). 내보내기 전에 임시(ad-hoc) 서명으로 프로젝트의 .entitlements를 넣어 둠 → 배포 서명이 이 권한을 이어받음
+        run: |
+          set -e
+          APP=$(ls -d HelloHeaven.xcarchive/Products/Applications/*.app | head -1)
+          ENT=$(ls ios/Unity-iPhone/*.entitlements | head -1); echo "entitlements: $ENT"; cat "$ENT"
+          for f in "$APP"/Frameworks/*.framework "$APP"/Frameworks/*.dylib; do [ -e "$f" ] && codesign --force --sign - --timestamp=none "$f"; done
+          codesign --force --sign - --timestamp=none --entitlements "$ENT" "$APP"
+          codesign -d --entitlements :- "$APP" 2>/dev/null | grep -E "applesignin|aps-environment"
       - name: .ipa 만들기
         run: |
           cat > ExportOptions.plist <<EOF
@@ -86,10 +100,11 @@ jobs:
           cat ent.plist
           if ! grep -q "com.apple.developer.applesignin" ent.plist; then echo "::error::서명된 앱에 Sign in with Apple 권한이 없음(앱 ID 권한 · 프로비저닝 확인)"; exit 1; fi
       - name: TestFlight 올리기
+        if: ${{ inputs.dryrun != '1' }}
         run: xcrun altool --upload-app -f out/*.ipa -t ios --apiKey ${{ secrets.ASC_KEY_ID }} --apiIssuer ${{ secrets.ASC_ISSUER_ID }}
       # 2026-12-04 사용자 "자동 배포해 줘": 외부 그룹(공개 링크 지인)은 빌드를 그룹에 넣고 베타 심사를 통과해야 받음 → 업로드 뒤 자동으로
       - name: 외부 그룹 배포 · 베타 심사 제출
-        if: ${{ inputs.group != '' }}
+        if: ${{ inputs.dryrun != '1' && inputs.group != '' }}
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
