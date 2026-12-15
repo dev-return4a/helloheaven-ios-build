@@ -16,9 +16,9 @@ on:
         required: false
         default: "0"
       group:
-        description: "올린 뒤 배포할 외부 테스트 그룹(비우면 배포 안 함)"
+        description: "올린 뒤 배포할 외부 테스트 그룹(비우거나 '-' = 배포 · 베타 심사 안 함). 2026-12-15: 기본값 = 비움(gh 에서 빈 값을 넘기면 기본값이 쓰이던 문제 — 외부 배포는 그룹 이름을 적을 때만)"
         required: false
-        default: "지인 테스트"
+        default: ""
 
 permissions:
   contents: read
@@ -104,7 +104,7 @@ jobs:
         run: xcrun altool --upload-app -f out/*.ipa -t ios --apiKey ${{ secrets.ASC_KEY_ID }} --apiIssuer ${{ secrets.ASC_ISSUER_ID }}
       # 2026-12-04 사용자 "자동 배포해 줘": 외부 그룹(공개 링크 지인)은 빌드를 그룹에 넣고 베타 심사를 통과해야 받음 → 업로드 뒤 자동으로
       - name: 외부 그룹 배포 · 베타 심사 제출
-        if: ${{ inputs.dryrun != '1' && inputs.group != '' }}
+        if: ${{ inputs.dryrun != '1' && inputs.group != '' && inputs.group != '-' }}
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
