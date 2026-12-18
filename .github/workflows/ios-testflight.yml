@@ -36,7 +36,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SRC_REPO_TOKEN }}
         run: |
-          gh release download "${{ inputs.tag }}" -R dev-return4a/HelloHeaven -p "ios.tgz"
+          gh release download "${{ inputs.tag }}" -R RETURN-J/HelloHeaven -p "ios.tgz"
           tar -xzf ios.tgz
           rm ios.tgz
           # Windows에서 만든 파일은 실행 권한이 없음 → 스크립트 · il2cpp 도구에 붙임
